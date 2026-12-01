@@ -1,0 +1,11 @@
+numpy>=1.25
+pandas>=2.0
+matplotlib>=3.8
+torch>=2.7
+pytorch-lightning==2.6.6
+torchmetrics==1.9.0
+tensorboard==2.21.0
+filelock>=3.13
+Pillow>=10
+pypdf>=5
+tzdata; sys_platform == "win32"

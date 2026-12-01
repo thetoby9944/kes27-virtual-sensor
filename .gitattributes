@@ -1,0 +1,9 @@
+* text=auto
+*.cmd text eol=crlf
+*.md text eol=lf
+*.csv text eol=lf
+*.json text eol=lf
+*.pdf binary
+
+# The experiment plan hashes the exact training source bytes.
+/virtueller_sensor/*.py -text whitespace=cr-at-eol

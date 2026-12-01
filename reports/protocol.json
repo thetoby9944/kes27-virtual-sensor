@@ -1,0 +1,549 @@
+{
+  "protocol_version": "kes27-v1",
+  "total_runs": 72,
+  "seeds": [
+    11
+  ],
+  "training": {
+    "max_epochs": 250,
+    "early_stopping": false,
+    "checkpoint_metric": "val_loss",
+    "batch_size": 64,
+    "precision": "16-mixed",
+    "deterministic_algorithms": true,
+    "optimizer": "Chicks4FreeID Muon + AdamW",
+    "peak_learning_rate": 0.001,
+    "weight_decay": 0.05,
+    "scheduler": "cosine",
+    "warmup_epochs": 37.5,
+    "minimum_lr": 0.0,
+    "loss": "mean cross-entropy across heads",
+    "recording_prediction": "argmax of mean window softmax probabilities per head",
+    "augmentation_strength": 1.0,
+    "augmentation": {
+      "png": {
+        "time_mask_max_columns": 10,
+        "frequency_mask_max_rows": 5,
+        "probability_per_axis": 0.5
+      },
+      "spectrogram": {
+        "time_mask_max_windows": 3,
+        "time_mask_probability_per_example": 0.5,
+        "single_channel_mask_probability_per_example": 0.1,
+        "frequency_mask_max_bins": 5,
+        "frequency_mask_probability_per_channel": 0.5
+      }
+    }
+  },
+  "load_points": {
+    "2": [
+      1250,
+      375
+    ],
+    "4": [
+      1250,
+      225
+    ],
+    "9": [
+      2750,
+      25
+    ],
+    "20": [
+      1750,
+      25
+    ],
+    "24": [
+      3250,
+      125
+    ],
+    "34": [
+      2750,
+      275
+    ],
+    "36": [
+      2250,
+      175
+    ],
+    "38": [
+      750,
+      325
+    ],
+    "41": [
+      2750,
+      375
+    ],
+    "42": [
+      750,
+      125
+    ],
+    "43": [
+      250,
+      425
+    ],
+    "53": [
+      750,
+      425
+    ],
+    "54": [
+      3750,
+      225
+    ],
+    "59": [
+      2250,
+      470
+    ],
+    "61": [
+      750,
+      225
+    ],
+    "62": [
+      2750,
+      325
+    ],
+    "64": [
+      1250,
+      125
+    ],
+    "65": [
+      1250,
+      75
+    ],
+    "72": [
+      2750,
+      425
+    ],
+    "75": [
+      1750,
+      275
+    ],
+    "82": [
+      2250,
+      25
+    ],
+    "83": [
+      3750,
+      175
+    ],
+    "91": [
+      250,
+      125
+    ],
+    "96": [
+      1750,
+      510
+    ],
+    "101": [
+      250,
+      470
+    ],
+    "103": [
+      3250,
+      75
+    ],
+    "106": [
+      750,
+      75
+    ],
+    "114": [
+      1750,
+      125
+    ],
+    "121": [
+      1750,
+      325
+    ],
+    "122": [
+      3750,
+      25
+    ],
+    "125": [
+      750,
+      175
+    ],
+    "132": [
+      1250,
+      25
+    ],
+    "133": [
+      250,
+      225
+    ],
+    "136": [
+      2750,
+      175
+    ],
+    "137": [
+      3250,
+      325
+    ],
+    "140": [
+      3250,
+      225
+    ],
+    "145": [
+      2250,
+      275
+    ],
+    "149": [
+      1250,
+      425
+    ],
+    "155": [
+      250,
+      510
+    ],
+    "157": [
+      1250,
+      175
+    ],
+    "158": [
+      1750,
+      425
+    ],
+    "165": [
+      2750,
+      125
+    ],
+    "175": [
+      2250,
+      225
+    ],
+    "178": [
+      2250,
+      425
+    ],
+    "179": [
+      1250,
+      275
+    ],
+    "183": [
+      250,
+      375
+    ],
+    "185": [
+      3250,
+      25
+    ],
+    "187": [
+      2250,
+      125
+    ],
+    "189": [
+      1250,
+      470
+    ],
+    "190": [
+      250,
+      175
+    ],
+    "192": [
+      3250,
+      275
+    ],
+    "193": [
+      1250,
+      510
+    ],
+    "199": [
+      750,
+      470
+    ],
+    "203": [
+      3250,
+      175
+    ],
+    "206": [
+      2250,
+      75
+    ],
+    "208": [
+      3750,
+      125
+    ],
+    "212": [
+      1750,
+      470
+    ],
+    "213": [
+      3750,
+      275
+    ],
+    "214": [
+      250,
+      275
+    ],
+    "219": [
+      2250,
+      325
+    ],
+    "224": [
+      2250,
+      375
+    ],
+    "227": [
+      2750,
+      225
+    ],
+    "228": [
+      250,
+      75
+    ],
+    "230": [
+      250,
+      325
+    ],
+    "239": [
+      1750,
+      75
+    ],
+    "253": [
+      1750,
+      225
+    ],
+    "259": [
+      250,
+      25
+    ],
+    "270": [
+      1250,
+      325
+    ],
+    "273": [
+      2750,
+      75
+    ],
+    "274": [
+      1750,
+      175
+    ],
+    "277": [
+      2250,
+      510
+    ],
+    "278": [
+      750,
+      25
+    ],
+    "279": [
+      750,
+      275
+    ],
+    "280": [
+      750,
+      510
+    ],
+    "286": [
+      1750,
+      375
+    ],
+    "288": [
+      750,
+      375
+    ],
+    "290": [
+      3750,
+      75
+    ]
+  },
+  "split_seconds_within_central_20": {
+    "train": [
+      0,
+      14
+    ],
+    "gap": [
+      14,
+      16
+    ],
+    "validation": [
+      16,
+      20
+    ],
+    "test": [
+      0,
+      20
+    ]
+  },
+  "input_window_indices": {
+    "png": {
+      "train": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "gap": [
+        19,
+        20
+      ],
+      "validation": [
+        21,
+        22,
+        23,
+        24
+      ],
+      "test": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
+      ]
+    },
+    "spectrogram": {
+      "train": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "gap": [
+        7
+      ],
+      "validation": [
+        8,
+        9
+      ],
+      "test": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    }
+  },
+  "input_window_index_reference": {
+    "png": "original 30 images",
+    "spectrogram": "cached central 20 seconds"
+  },
+  "software": {
+    "python": "3.12.14",
+    "torch": "2.7.1+cu118",
+    "lightning": "2.6.6",
+    "numpy": "2.3.5",
+    "cuda": "11.8",
+    "matplotlib": "3.11.2",
+    "pillow": "13.0.0"
+  },
+  "code_sha256": {
+    "augmentation.py": "d83dae59a709b0920e569caf5459c3afa1bf20c9ccc5710902da138267e4800d",
+    "experiment.py": "0bd7594aa07ea7a82da2b525a6f285a99e94c1e9ddb9c7a0f1531fa2f6089a4f",
+    "image_data.py": "ccac4b69748712afabcff7c2aab2290fc8c049c6a78e4bb21256ce79eb8b2d6a",
+    "models.py": "bd2e6f423afa9fc6937247c322b99268f24ab75e81917c8c404c90008a3d0d78",
+    "muon.py": "1e6b4191aabb96fdf9e5ccf64585bfceb6fb323bcc2086d940f4ad2ab376d5ce",
+    "preprocessing.py": "bbbe86cedd51c8baf7089563e115b35a3479591537891d653c1ceae23b8d59e0",
+    "protocol_models.py": "e821aabf85cb325837a1a21960d6391dd048cb2a72c328a5d1dbdeb1a36e2794",
+    "run_baseline.py": "2c9916d4ae7970fd72504e4274dab664c0c9d5d2d6a1761e7a8dc7c1f535f7bd",
+    "run_experiments.py": "eceeca23db7ed3c51fe8048bdc0340ca1a76feb1270a935a822d23c80b3cf090",
+    "run_images.py": "7c342d76d2ef07effffc53b033a390463ef84f273df4828abca29800d5687382",
+    "run_protocol_v1.py": "e49b42c10f133dce516b4d113cb83e2c2d13d1662f1500d3fdaa54ce4de3ff14",
+    "training.py": "a086b453f1f5cd5d91c1c9c0e7fd9c7c1f91d962c7e8a9d7963649270afa11e7"
+  },
+  "splits": [
+    {
+      "protocol": "young-to-older",
+      "fold": "250-to-500",
+      "train_ages": [
+        "LK250"
+      ],
+      "test_ages": [
+        "LK500"
+      ]
+    },
+    {
+      "protocol": "youngest-to-oldest",
+      "fold": "000-to-750",
+      "train_ages": [
+        "LK000"
+      ],
+      "test_ages": [
+        "LK750"
+      ]
+    },
+    {
+      "protocol": "leave-one-age-out",
+      "fold": "test-000",
+      "train_ages": [
+        "LK250",
+        "LK500",
+        "LK750"
+      ],
+      "test_ages": [
+        "LK000"
+      ]
+    },
+    {
+      "protocol": "leave-one-age-out",
+      "fold": "test-250",
+      "train_ages": [
+        "LK000",
+        "LK500",
+        "LK750"
+      ],
+      "test_ages": [
+        "LK250"
+      ]
+    },
+    {
+      "protocol": "leave-one-age-out",
+      "fold": "test-500",
+      "train_ages": [
+        "LK000",
+        "LK250",
+        "LK750"
+      ],
+      "test_ages": [
+        "LK500"
+      ]
+    },
+    {
+      "protocol": "leave-one-age-out",
+      "fold": "test-750",
+      "train_ages": [
+        "LK000",
+        "LK250",
+        "LK500"
+      ],
+      "test_ages": [
+        "LK750"
+      ]
+    }
+  ],
+  "snapshot": {
+    "generated": "01 Dec 2026, 12:34 (Berlin time)",
+    "completed_runs": 32
+  }
+}
