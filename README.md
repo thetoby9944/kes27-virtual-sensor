@@ -57,6 +57,8 @@ The published runs read an earlier cache that stores the same values with channe
 
 The first command prints the plan. The second trains the 72 runs into `runs_protocol_v1/`, in the order Temporal, ViT, FFTP. It skips completed runs and resumes interrupted ones from their last checkpoint. To use two processes on the same GPU, start one with `--shard 1/2` and one with `--shard 2/2`.
 
+On Windows, `KES27_Hintergrundstart.cmd` starts both shards as hidden background processes and logs to `runs_protocol_v1/console/`. Start it again to resume after an interruption. `KES27_Bericht.cmd` regenerates the report and opens the PDF.
+
 Every run is deterministic for a given GPU and software stack. `plan.json` records the input and source file hashes, and `runtime.json` records the GPU. Each run folder contains the Lightning CSV log, the best and last checkpoints, `model.pt`, `predictions.csv` and `run.json`.
 
 ## Results
