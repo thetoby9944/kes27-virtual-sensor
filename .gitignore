@@ -1,41 +1,15 @@
-# Local environments and Python caches
+# Python environments and caches
 .venv*/
 venv/
 __pycache__/
 *.py[cod]
-.pytest_cache/
-.ruff_cache/
 
-# Local configuration and credentials
-.env
-.env.*
-*.pem
-*.key
-.aws/
-.codex/
-.audit/
-
-# Measurement inputs and preprocessing caches
+# Measurement data and generated inputs (not distributed with the code)
 /Test_LK_*.zip
-/KES27_432_Laeufe.csv
-/prepared/
 /spectrogram/
-/Results/
-*.npy
-*.npz
+/prepared/
 
-# Local experiments and generated artifacts
+# Training outputs
 /runs_*/
-/paper_figures/
-/KES27_Protocol_v1_Plan.json
-*.ipynb
-/.ipynb_checkpoints/
-/1_pre-processing_figures_V1.py
-/virtueller_sensor/dataset_plotting.py
 *.ckpt
 *.pt
-*.pth
-*.log
-*.lock
-*.zip
-events.out.tfevents*

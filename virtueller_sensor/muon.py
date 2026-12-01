@@ -1,4 +1,4 @@
-"""Single-device Muon for Transformer hidden weights with auxiliary AdamW."""
+"""Muon for the Transformer weight matrices, AdamW with the Chicks4FreeID ViT groups for all other parameters."""
 
 import math
 
@@ -9,29 +9,24 @@ MOMENTUM = 0.95
 NS_STEPS = 5
 
 
-def chicks4freeid_optimizer(model, *, lr, weight_decay, optimizer="muon"):
-    """Keep the classifier, bias and normalization exclusions of the ViT recipe."""
-    decay, no_decay = [], []
-    matrices, packed_qkv = [], []
+def muon_adamw(model, *, lr, weight_decay):
+    """Exclude the heads, biases and normalization weights from weight decay, as in the ViT recipe."""
+    decay, no_decay, matrices, packed_qkv = [], [], [], []
     for name, parameter in model.named_parameters():
-        if name.startswith("heads.") or not parameter.requires_grad:
+        if name.startswith("heads."):
             continue
-        attention_weight = name.startswith((
-            "encoder.", "channel_encoder.", "temporal_fusion.temporal_encoder.",
-        )) and parameter.ndim == 2
-        if optimizer == "muon" and attention_weight:
-            group = packed_qkv if name.endswith("in_proj_weight") else matrices
+        if name.startswith(("encoder.", "temporal_fusion.temporal_encoder.")) and parameter.ndim == 2:
+            (packed_qkv if name.endswith("in_proj_weight") else matrices).append(parameter)
+        elif parameter.ndim <= 1 or name.endswith("_bias"):
+            no_decay.append(parameter)
         else:
-            group = no_decay if parameter.ndim <= 1 or name.endswith("_bias") else decay
-        group.append(parameter)
+            decay.append(parameter)
     groups = [
         {"name": "backbone", "params": decay},
         {"name": "backbone_no_decay", "params": no_decay, "weight_decay": 0.0},
         {"name": "classifier", "params": model.heads.parameters(), "weight_decay": 0.0},
     ]
-    if optimizer == "muon":
-        return MuonAdamW(matrices, packed_qkv, groups, lr=lr, weight_decay=weight_decay)
-    return torch.optim.AdamW(groups, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
+    return MuonAdamW(matrices, packed_qkv, groups, lr=lr, weight_decay=weight_decay)
 
 
 def orthogonalize(update):
@@ -52,9 +47,7 @@ class MuonAdamW(torch.optim.Optimizer):
     """Expose both kinds of updates as one optimizer to Lightning and AMP."""
 
     def __init__(self, matrices, packed_qkv, auxiliary_groups, *, lr, weight_decay):
-        self.adamw = torch.optim.AdamW(
-            auxiliary_groups, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95),
-        )
+        self.adamw = torch.optim.AdamW(auxiliary_groups, lr=lr, weight_decay=weight_decay, betas=(0.9, 0.95))
         groups = [
             {"name": "muon", "params": matrices, "qkv": False},
             {"name": "muon_qkv", "params": packed_qkv, "qkv": True},

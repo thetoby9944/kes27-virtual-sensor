@@ -14,6 +14,19 @@ The KES 27 experiments classify speed and torque from vibration spectrograms acr
 
 Load-point accuracy is the fraction of test recordings with **both** speed and torque classified correctly. The input comparison includes differences in spectrogram preparation and the number of vibration channels.
 
+## Code
+
+| File | Contents |
+|---|---|
+| [`protocol.py`](virtueller_sensor/protocol.py) | Every protocol setting, the six age splits and the run plan |
+| [`preprocess.py`](virtueller_sensor/preprocess.py) | Load points and the recorder archive → five-channel STFT cache conversion |
+| [`data.py`](virtueller_sensor/data.py) | PNG decoding, the STFT cache, normalization, label encoding and accuracy |
+| [`model.py`](virtueller_sensor/model.py) | The three Transformer tokenizations and the per-channel temporal fusion |
+| [`muon.py`](virtueller_sensor/muon.py) | Muon for the encoder weight matrices, AdamW for all other parameters |
+| [`training.py`](virtueller_sensor/training.py) | Augmentation, the Lightning module and one complete run |
+| [`train.py`](virtueller_sensor/train.py) | Command line entry point for the sweep |
+| [`report.py`](virtueller_sensor/report.py) | Results PDF, summary CSV and protocol settings |
+
 ## Set up the environment
 
 From the repository root on Windows, using Python 3.12 and an NVIDIA GPU:
@@ -24,33 +37,34 @@ py -3.12 -m venv .venv-cuda
 .\.venv-cuda\Scripts\python.exe -m pip install -r virtueller_sensor/requirements.txt
 ```
 
-Provide the original V1 PNGs in `spectrogram/` and the prepared five-channel dataset in `prepared/`. The preprocessing script can build the five-channel dataset from the four `Test_LK_*.zip` recorder archives.
+## Provide the data
+
+- `spectrogram/` holds the original V1 PNGs, 30 images of 128 × 128 pixels per recording. The models use the central 20 images.
+- `prepared/` holds the five-channel STFT cache. Build it from the four `Test_LK_*.zip` recorder archives:
 
 ```powershell
-.\.venv-cuda\Scripts\python.exe virtueller_sensor/preprocessing.py --data-dir . --output prepared
+.\.venv-cuda\Scripts\python.exe virtueller_sensor/preprocess.py --data-dir . --output prepared
 ```
 
-The audited run uses the existing five-channel cache. Preserve that cache and the original PNGs to reproduce the exact inputs of a saved run. Protocol v1 verifies data and source fingerprints when resuming.
+The published runs read an earlier cache that stores the same values with channel and frequency combined in one axis. [`data.py`](virtueller_sensor/data.py) reads both layouts.
 
-## Run and monitor the sweep
+## Run the sweep
 
 ```powershell
-.\.venv-cuda\Scripts\python.exe virtueller_sensor/run_experiments.py --protocol-v1 --seeds 11 --plan-only
-.\.venv-cuda\Scripts\python.exe -u virtueller_sensor/run_experiments.py --protocol-v1 --seeds 11 --execute
+.\.venv-cuda\Scripts\python.exe virtueller_sensor/train.py --plan-only
+.\.venv-cuda\Scripts\python.exe -u virtueller_sensor/train.py
 ```
 
-The second command starts or resumes the default sweep in `runs_protocol_v1/`. The default order is Temporal, ViT and then FFTP. After the run directory and plan are initialized, `run_protocol_parallel.py --workers 2` can resume with two workers on the same GPU. Run one controller at a time.
+The first command prints the plan. The second trains the 72 runs into `runs_protocol_v1/`, in the order Temporal, ViT, FFTP. It skips completed runs and resumes interrupted ones from their last checkpoint. To use two processes on the same GPU, start one with `--shard 1/2` and one with `--shard 2/2`.
 
-- `KES27_Hintergrundstart.cmd` opens TensorBoard and resumes the initialized sweep in the local Windows session.
-- `KES27_TensorBoard.cmd` opens TensorBoard at [localhost:6006](http://127.0.0.1:6006/#text).
-- `runs_protocol_v1/summary.csv` tracks completed runs. The per-run folders contain predictions, curves and checkpoints.
+Every run is deterministic for a given GPU and software stack. `plan.json` records the input and source file hashes, and `runtime.json` records the GPU. Each run folder contains the Lightning CSV log, the best and last checkpoints, `model.pt`, `predictions.csv` and `run.json`.
 
 ## Results
 
-The [PDF](reports/KES27_Protocol_v1_Results.pdf) and [CSV](reports/summary.csv) are a versioned snapshot of protocol v1. The [protocol settings](reports/protocol.json) record the six splits and training configuration used for that snapshot.
-
 ```powershell
-.\.venv-cuda\Scripts\python.exe virtueller_sensor/draw_protocol_results.py
+.\.venv-cuda\Scripts\python.exe virtueller_sensor/report.py
 ```
 
-The report verifies test metrics against the recording-level predictions and covers the complete 72-run plan. Measurement archives, generated inputs, checkpoints and local logs are kept in the experiment workspace.
+The command writes the [PDF](reports/KES27_Protocol_v1_Results.pdf), [CSV](reports/summary.csv) and [protocol settings](reports/protocol.json) to `reports/`. It recomputes every accuracy from the saved recording-level predictions and works on a partially completed sweep.
+
+The tag `protocol-v1-results` holds the exact source that produced the published runs. Its file hashes match `code_sha256` in their `plan.json`. The current code is a cleanup of that source. It produces the same plan and the same initial weights, data, augmentation, optimizer updates and learning-rate schedule.

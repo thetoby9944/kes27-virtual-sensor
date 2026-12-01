@@ -1,4 +1,4 @@
-"""Regenerate the KES 27 results PDF from the saved plan and available run artifacts."""
+"""Write the results PDF, summary.csv and protocol.json from the plan and the run folders."""
 
 from argparse import ArgumentParser
 from collections import Counter
@@ -9,9 +9,7 @@ from itertools import product
 import json
 from math import ceil, floor, isclose, isfinite, log10
 from pathlib import Path
-import re
 from statistics import mean
-from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
 
 import matplotlib
@@ -23,9 +21,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import PercentFormatter
 import numpy as np
-from pypdf import PdfReader
 
-from experiment import prediction_metrics
+from data import prediction_metrics
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +34,7 @@ AGES = ("000", "250", "500", "750")
 SPLITS = {"000-to-750": "LK000 → LK750", "250-to-500": "LK250 → LK500",
           **{f"test-{age}": f"Test LK{age}" for age in AGES}}
 LOAO = tuple(f"test-{age}" for age in AGES)
+METRICS = ("accuracy_pair", "accuracy_speed", "accuracy_torque")
 INK, MUTED, GRID = "#172431", "#506070", "#dce4eb"
 TEAL, BLUE, AMBER = "#06747b", "#33608c", "#83551e"
 INPUT_COLORS = {"png": BLUE, "spectrogram": TEAL}
@@ -44,6 +42,9 @@ HEAD_STYLES = {"joint": "-", "separate": "--"}
 SHADE = LinearSegmentedColormap.from_list("accuracy", ("#eef5f6", "#9fcbcd", TEAL, "#03393c"))
 SETTINGS = ("250 fixed epochs · Seed 11 · Chicks4FreeID Muon + AdamW · Cosine LR 0.001 peak · "
             "37.5-epoch warmup · Augmentation strength 1.0")
+PROTOCOL_FIELDS = ("protocol_version", "total_runs", "seeds", "training", "load_points",
+                   "split_seconds_within_central_20", "input_window_indices", "input_window_index_reference",
+                   "software", "code_sha256")
 
 
 def read_json(path):
@@ -51,13 +52,13 @@ def read_json(path):
 
 
 def validation_history(folder, epoch_cap):
+    """Validation loss per epoch of an unfinished run, read from its Lightning CSV logs."""
     history = {}
-    logs = sorted(folder.glob("csv/version_*/metrics.csv"),
-                  key=lambda p: int(p.parent.name.removeprefix("version_")))
-    for path in logs:
+    for path in sorted(folder.glob("csv/version_*/metrics.csv"),
+                       key=lambda p: int(p.parent.name.removeprefix("version_"))):
         with path.open(newline="", encoding="utf-8") as file:
             for row in csv.DictReader(file):
-                if row.get("val_loss") and row.get("epoch") and row.get("val_record_accuracy_pair"):
+                if row.get("val_loss") and row.get("epoch"):
                     epoch, loss = int(row["epoch"]) + 1, float(row["val_loss"])
                     if 1 <= epoch <= epoch_cap and isfinite(loss):
                         history[epoch] = loss
@@ -65,21 +66,17 @@ def validation_history(folder, epoch_cap):
 
 
 def read_result(root, job, plan, plan_digest):
+    """Load one run and check that its reported accuracy follows from its saved test predictions."""
     folder = root / job["run_directory"]
-    path = folder / "run.json"
     epoch_cap = plan["training"]["max_epochs"]
-    if not path.is_file():
+    if not (folder / "run.json").is_file():
         history = validation_history(folder, epoch_cap)
-        started = bool(history or (folder / "config.json").is_file())
-        return {"state": "started" if started else "pending", "history": history}
+        return {"state": "started" if history or folder.is_dir() else "pending", "history": history}
 
-    report = read_json(path)
-    if (
-        report["config"]["plan_sha256"] != plan_digest
-        or any(report["config"].get(key) != value for key, value in job.items())
-        or report["epochs_completed"] != epoch_cap
-        or report["test_recordings"] != job["test_recordings"]
-    ):
+    report = read_json(folder / "run.json")
+    if (report["config"]["plan_sha256"] != plan_digest
+            or any(report["config"].get(key) != value for key, value in job.items())
+            or report["epochs_completed"] != epoch_cap or report["test_recordings"] != job["test_recordings"]):
         raise ValueError(f"{folder} has a report for different run settings.")
     with (folder / "predictions.csv").open(newline="", encoding="utf-8") as file:
         predictions = list(csv.DictReader(file))
@@ -90,33 +87,25 @@ def read_result(root, job, plan, plan_digest):
     if actual != expected or len(predictions) != len(expected):
         raise ValueError(f"{folder} has missing, duplicated or mislabeled test recordings.")
     metrics = prediction_metrics(predictions)
-    for name in ("accuracy_pair", "accuracy_speed", "accuracy_torque"):
-        if not isclose(metrics[name], report["metrics"][name], abs_tol=1e-10):
-            raise ValueError(f"{folder} has inconsistent {name}.")
+    if any(not isclose(metrics[name], report["metrics"][name], abs_tol=1e-10) for name in METRICS):
+        raise ValueError(f"{folder} reports accuracies that differ from its predictions.")
     history = {row["epoch"]: row["val_loss"] for row in report["epochs"]}
     selected = report["selected_checkpoint_epoch"]
-    if (
-        list(history) != list(range(1, epoch_cap + 1))
-        or selected != min(history, key=history.get)
-        or not isclose(history[selected], report["selected_validation_loss"], abs_tol=1e-10)
-    ):
-        raise ValueError(f"{folder} has inconsistent checkpoint selection.")
-    return {"state": "done", "history": history, "selected": selected, "accuracy": metrics["accuracy_pair"]}
+    if list(history) != list(range(1, epoch_cap + 1)) or selected != min(history, key=history.get):
+        raise ValueError(f"{folder} has an inconsistent checkpoint selection.")
+    return {"state": "done", "history": history, "selected": selected, "accuracy": metrics["accuracy_pair"],
+            "report": report}
 
 
 def load_results(root):
     plan = read_json(root / "plan.json")
-    epoch_cap = plan["training"]["max_epochs"]
-    if plan["protocol_version"] != "kes27-v1" or plan["seeds"] != [11] or epoch_cap != 250:
-        raise ValueError("This report expects the 250-epoch, single-seed KES 27 protocol.")
     keys = [(job["model"], job["preprocessing"], job["head"], job["fold"]) for job in plan["runs"]]
     if len(keys) != 72 or set(keys) != {(*variant, fold) for variant in VARIANTS for fold in SPLITS}:
         raise ValueError("The plan must contain all 72 model, input, head and split combinations.")
     plan_digest = sha256(json.dumps(plan, indent=2, allow_nan=False).encode()).hexdigest()
-    results = {key: read_result(root, job, plan, plan_digest)
-               for key, job in zip(keys, plan["runs"])}
-    snapshot = datetime.now(ZoneInfo("Europe/Berlin"))
-    return results, snapshot.strftime("%d %b %Y, %H:%M") + " (Berlin time)"
+    results = {key: read_result(root, job, plan, plan_digest) for key, job in zip(keys, plan["runs"])}
+    snapshot = datetime.now(ZoneInfo("Europe/Berlin")).strftime("%d %b %Y, %H:%M") + " (Berlin time)"
+    return plan, results, snapshot
 
 
 def page(title, subtitle, number):
@@ -277,47 +266,63 @@ def loss_pages(results, model, number, limits):
     return fig
 
 
+
 def write_pdf(path, results, date):
     positive = [loss for result in results.values() for loss in result["history"].values() if loss > 0]
     limits = (10 ** floor(log10(min(positive))), 10 ** ceil(log10(max(positive)))) if positive else (0.01, 10)
     if limits[0] == limits[1]:
         limits = (limits[0] / 10, limits[1] * 10)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=path.parent) as temp:
-        staged = Path(temp) / path.name
-        with PdfPages(staged, metadata={"Title": "KES 27 · Transformer sweep results"}) as pdf:
-            figures = [overview(results, date), single_age(results), leave_one_out(results)]
-            figures += [loss_pages(results, model, i, limits) for i, model in enumerate(MODELS, 4)]
-            for fig in figures:
-                pdf.savefig(fig)
-                plt.close(fig)
-        reader = PdfReader(staged)
-        text = reader.pages[0].extract_text()
-        counts = Counter(result["state"] for result in results.values())
-        if len(reader.pages) != 6 or f"{counts['done']} of 72 completed" not in text:
-            raise RuntimeError("The PDF page or run count differs from the snapshot.")
-        values = Counter(re.findall(r"\d+\.\d%", text))
-        expected = Counter(f"{result['accuracy']:.1%}" for result in results.values() if result["state"] == "done")
-        if values != expected:
-            raise RuntimeError("The overview's printed accuracies differ from the verified results.")
-        if text.count("Pending") != counts["pending"] or len(
-            re.findall(r"Epoch \d+/250|\bStarted\b", text)
-        ) != counts["started"]:
-            raise RuntimeError("The overview's printed run statuses differ from the snapshot.")
-        staged.replace(path)
+    plt.rcParams.update({"pdf.fonttype": 42, "font.family": "DejaVu Sans"})
+    with PdfPages(path, metadata={"Title": "KES 27 · Transformer sweep results"}) as pdf:
+        figures = [overview(results, date), single_age(results), leave_one_out(results)]
+        figures += [loss_pages(results, model, i, limits) for i, model in enumerate(MODELS, 4)]
+        for fig in figures:
+            pdf.savefig(fig)
+            plt.close(fig)
+
+
+def write_summary(path, plan, results):
+    """One row per completed run, in plan order."""
+    rows = []
+    for job in plan["runs"]:
+        result = results[job["model"], job["preprocessing"], job["head"], job["fold"]]
+        if result["state"] == "done":
+            report = result["report"]
+            rows.append({
+                **{key: job[key] for key in ("model", "preprocessing", "head", "fold", "seed", "parameters",
+                                             "test_recordings")},
+                "train_ages": "+".join(job["train_ages"]), "test_ages": "+".join(job["test_ages"]),
+                "epochs_completed": report["epochs_completed"], "selected_epoch": report["selected_checkpoint_epoch"],
+                **{metric: report["metrics"][metric] for metric in METRICS},
+            })
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def write_protocol(path, plan, results, date):
+    """The plan's settings without machine-specific paths, plus the six splits."""
+    splits = {(job["protocol"], job["fold"]): {key: job[key] for key in ("protocol", "fold", "train_ages", "test_ages")}
+              for job in plan["runs"]}
+    completed = sum(result["state"] == "done" for result in results.values())
+    protocol = {**{key: plan[key] for key in PROTOCOL_FIELDS}, "splits": list(splits.values()),
+                "snapshot": {"generated": date, "completed_runs": completed}}
+    path.write_text(json.dumps(protocol, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, default=ROOT / "runs_protocol_v1")
-    parser.add_argument("--output", type=Path)
+    parser.add_argument("--output", type=Path, default=ROOT / "reports")
     args = parser.parse_args()
-    output = args.output or args.runs / "analysis" / "KES27_Protocol_v1_Results.pdf"
-    plt.rcParams.update({"pdf.fonttype": 42, "font.family": "DejaVu Sans"})
-    results, snapshot = load_results(args.runs)
-    write_pdf(output, results, snapshot)
+    plan, results, snapshot = load_results(args.runs)
+    args.output.mkdir(parents=True, exist_ok=True)
+    write_pdf(args.output / "KES27_Protocol_v1_Results.pdf", results, snapshot)
+    write_summary(args.output / "summary.csv", plan, results)
+    write_protocol(args.output / "protocol.json", plan, results, snapshot)
     counts = Counter(result["state"] for result in results.values())
-    print(f"{output}: {counts['done']} completed, {counts['started']} started, {counts['pending']} pending")
+    print(f"{args.output}: {counts['done']} completed, {counts['started']} started, {counts['pending']} pending")
 
 
 if __name__ == "__main__":
