@@ -26,6 +26,7 @@ Load-point accuracy is the fraction of test recordings with **both** speed and t
 | [`training.py`](virtueller_sensor/training.py) | Augmentation, the Lightning module and one complete run |
 | [`train.py`](virtueller_sensor/train.py) | Command line entry point for the sweep |
 | [`report.py`](virtueller_sensor/report.py) | Results PDF, summary CSV and protocol settings |
+| [`preprocessing_figure.py`](virtueller_sensor/preprocessing_figure.py) | How one recording becomes the five-channel STFT input |
 
 ## Set up the environment
 
@@ -47,6 +48,8 @@ py -3.12 -m venv .venv-cuda
 ```
 
 The published runs read an earlier cache that stores the same values with channel and frequency combined in one axis. [`data.py`](virtueller_sensor/data.py) reads both layouts.
+
+The [preprocessing figure](reports/KES27_Preprocessing.pdf) follows one LK000 recording from the recorder file to the normalized model input. `preprocessing_figure.py` draws it from `Test_LK_000.zip` and the cache. Add `--formats pdf svg png` for editable and raster versions.
 
 ## Run the sweep
 
@@ -70,3 +73,42 @@ Every run is deterministic for a given GPU and software stack. `plan.json` recor
 The command writes the [PDF](reports/KES27_Protocol_v1_Results.pdf), [CSV](reports/summary.csv) and [protocol settings](reports/protocol.json) to `reports/`. It recomputes every accuracy from the saved recording-level predictions and works on a partially completed sweep.
 
 The tag `protocol-v1-results` holds the exact source that produced the published runs. Its file hashes match `code_sha256` in their `plan.json`. The current code is a cleanup of that source. It produces the same plan and the same initial weights, data, augmentation, optimizer updates and learning-rate schedule.
+
+## Model references
+
+The three model families are small adaptations of the following architectures. They are trained from scratch, without pretrained weights.
+
+| Model | Source | Use in this repository |
+|---|---|---|
+| Temporal | Vaswani et al., 2017 | Transformer encoder with one token per time step |
+| ViT | Dosovitskiy et al., 2021 | Square spectrogram patches and a class token |
+| FFTP | Makineni et al., 2025 | Patches that span all frequencies and four consecutive time steps |
+
+```bibtex
+@inproceedings{vaswani2017attention,
+  title     = {Attention Is All You Need},
+  author    = {Vaswani, Ashish and Shazeer, Noam and Parmar, Niki and Uszkoreit, Jakob and Jones, Llion and Gomez, Aidan N. and Kaiser, {\L}ukasz and Polosukhin, Illia},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {30},
+  year      = {2017},
+  url       = {https://arxiv.org/abs/1706.03762}
+}
+
+@inproceedings{dosovitskiy2021image,
+  title     = {An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale},
+  author    = {Dosovitskiy, Alexey and Beyer, Lucas and Kolesnikov, Alexander and Weissenborn, Dirk and Zhai, Xiaohua and Unterthiner, Thomas and Dehghani, Mostafa and Minderer, Matthias and Heigold, Georg and Gelly, Sylvain and Uszkoreit, Jakob and Houlsby, Neil},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2021},
+  url       = {https://arxiv.org/abs/2010.11929}
+}
+
+@misc{makineni2025fftp,
+  title         = {Full-Frequency Temporal Patching and Structured Masking for Enhanced Audio Classification},
+  author        = {Makineni, Aditya and Geng, Baocheng and Tian, Qing},
+  year          = {2025},
+  eprint        = {2508.21243},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.SD},
+  url           = {https://arxiv.org/abs/2508.21243}
+}
+```
